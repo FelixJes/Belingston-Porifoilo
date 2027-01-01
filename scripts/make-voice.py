@@ -24,7 +24,7 @@ SOUNDS = {
     "Iniyal": "ˈɪnijˌʌl", "Belingston": "bˈɛlɪŋstən", "Thoothukudi": "tˈuːtʊkˌʊdi",
     "Sumanas": "sˈʊmənəs", "Medizura": "mˌɛdɪzˈʊɹə", "Stutzee": "stˈʌtsi",
     "GetX": "ɡɛt ˈɛks", "BLoC": "blˈɑːk", "iOS": "ˌaɪ oʊ ˈɛs",
-    "AWS": "ˌeɪ dˌʌbəljuː ˈɛs", "PHP": "pˌiː eɪtʃ pˈiː",
+    "AWS": "ˌeɪ dˌʌbəljuː ˈɛs", "SMAAKER": "smˈɑːkɚ",
     "2020": "twˈɛnti twˈɛnti", "2024": "twˈɛnti twˈɛnti fˈoːɹ",
 }
 RATE = 24000

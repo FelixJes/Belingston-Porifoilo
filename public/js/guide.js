@@ -85,6 +85,18 @@
       if (then) then();
     };
 
+    // Silent version, also used to finish a line whose sound got stuck
+    const read = from => {
+      if (calm) return finish();
+      el.classList.add('is-talking');
+      let at = from ? 0 : 260;
+      words.slice(from).forEach((w, i) => {
+        later(() => { w.classList.add('on'); el.style.setProperty('--mouth', i % 2 ? .25 : .7); }, at);
+        at += 105 + (/[.!?:,]$/.test(w.textContent) ? 210 : 0);
+      });
+      later(finish, at);
+    };
+
     if (voiceOn) {
       const clip = (await loadRecordings())[line.id];
       if (mine !== turn) return;
@@ -94,9 +106,15 @@
           await audio.play();
           if (mine !== turn) return;
           el.classList.toggle('is-talking', !calm);
+          let heard = -1, movedAt = performance.now();
           const follow = () => {
             if (mine !== turn) return;
             const t = audio.currentTime;
+            if (t !== heard) { heard = t; movedAt = performance.now(); }
+            else if (!audio.ended && performance.now() - movedAt > 1500) {
+              audio.pause();
+              return read(words.filter(w => w.classList.contains('on')).length);
+            }
             words.forEach((w, i) => { if (t >= clip.words[i] - .04) w.classList.add('on'); });
             if (!calm) el.style.setProperty('--mouth', (clip.level[Math.floor(t * 20)] || 0) / 9);
             if (audio.ended) finish(); else frame = requestAnimationFrame(follow);
@@ -110,14 +128,7 @@
       }
     }
 
-    if (calm) return finish();
-    el.classList.add('is-talking');
-    let at = 260;
-    words.forEach((w, i) => {
-      later(() => { w.classList.add('on'); el.style.setProperty('--mouth', i % 2 ? .25 : .7); }, at);
-      at += 105 + (/[.!?:,]$/.test(w.textContent) ? 210 : 0);
-    });
-    later(finish, at);
+    read(0);
   }
 
   /* ── Bubble ────────────────────────────────────────────────────── */
