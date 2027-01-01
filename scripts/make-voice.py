@@ -1,4 +1,4 @@
-"""Record Ravan's lines from public/js/guide-lines.js into public/audio.
+"""Record Iniyal's lines from public/js/guide-lines.js into public/audio.
 
 Runs on your own computer with Kokoro, an open-source (Apache 2.0) voice model.
 Setup, once:
@@ -21,7 +21,7 @@ from kokoro_onnx import Kokoro
 
 # Names and terms the model would misread, in phonetic spelling (IPA)
 SOUNDS = {
-    "Ravan": "ɹˈɑːvən", "Belingston": "bˈɛlɪŋstən", "Thoothukudi": "tˈuːtʊkˌʊdi",
+    "Iniyal": "ˈɪnijˌʌl", "Belingston": "bˈɛlɪŋstən", "Thoothukudi": "tˈuːtʊkˌʊdi",
     "Sumanas": "sˈʊmənəs", "Medizura": "mˌɛdɪzˈʊɹə", "Stutzee": "stˈʌtsi",
     "GetX": "ɡɛt ˈɛks", "BLoC": "blˈɑːk", "iOS": "ˌaɪ oʊ ˈɛs",
     "AWS": "ˌeɪ dˌʌbəljuː ˈɛs", "PHP": "pˌiː eɪtʃ pˈiː",
@@ -31,8 +31,8 @@ RATE = 24000
 
 parser = argparse.ArgumentParser()
 parser.add_argument("model", type=Path, help="folder with the two Kokoro files")
-parser.add_argument("--voice", default="am_michael", help="a voice, or a blend such as am_michael+am_fenrir")
-parser.add_argument("--speed", type=float, default=1.0)
+parser.add_argument("--voice", default="af_heart", help="a voice, or a blend such as af_heart+af_bella")
+parser.add_argument("--speed", type=float, default=0.95)
 parser.add_argument("--out", type=Path, default=Path("public/audio"))
 parser.add_argument("--only", nargs="*", help="record just these ids")
 args = parser.parse_args()
@@ -51,7 +51,13 @@ def phonetic(text):
     for piece in re.split(rf"\b({'|'.join(SOUNDS)})\b", text):
         if piece in SOUNDS:
             out += SOUNDS[piece]
-        elif piece.strip():
+            continue
+        if piece.startswith("'s"):  # a possessive belongs to the name before it
+            out += "z"
+            piece = piece[2:]
+        if not piece:
+            continue
+        if piece.strip():
             lead = " " if piece[0] == " " else ""
             tail = " " if piece[-1] == " " else ""
             # Bare punctuation has nothing to pronounce
@@ -88,7 +94,9 @@ def record(text):
 
 
 args.out.mkdir(parents=True, exist_ok=True)
-index = {}
+index_file = args.out / "voice.json"
+# Recording only some lines keeps the rest as they are
+index = json.loads(index_file.read_text(encoding="utf-8")) if args.only and index_file.exists() else {}
 for line in lines:
     if args.only and line["id"] not in args.only:
         continue
@@ -109,5 +117,4 @@ for line in lines:
         "level": [int(x) for x in np.clip(level / np.percentile(level, 95) * 9, 0, 9)],
     }
     print(f"{line['id']:<11} {len(audio) / RATE:5.1f}s {len(mp3) // 1024:4d} KB")
-if not args.only:
-    (args.out / "voice.json").write_text(json.dumps(index, separators=(",", ":")), encoding="utf-8", newline="\n")
+index_file.write_text(json.dumps(index, separators=(",", ":")), encoding="utf-8", newline="\n")

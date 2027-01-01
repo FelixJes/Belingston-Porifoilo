@@ -28,7 +28,7 @@ const parse = (code, name) => { try { new vm.Script(code, { filename: name }); }
 [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m, i) => parse(m[1], `inline script ${i + 1}`));
 for (const f of readdirSync(join(root, 'js'))) parse(readFileSync(join(root, 'js', f), 'utf8'), f);
 
-// Every line Ravan says has an up-to-date recording
+// Every line Iniyal says has an up-to-date recording
 const sandbox = { window: {} };
 vm.runInNewContext(readFileSync(join(root, 'js/guide-lines.js'), 'utf8'), sandbox);
 const { sections, hello, again, questions } = sandbox.window.GUIDE_LINES;

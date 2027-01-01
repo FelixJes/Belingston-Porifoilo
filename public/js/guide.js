@@ -1,5 +1,5 @@
-/* Ravan, the guide: an orb that explains each section once and answers
-   questions when tapped. His words are in guide-lines.js. */
+/* Iniyal, the guide: an orb that explains each section once and answers
+   questions when tapped. Her words are in guide-lines.js. */
 (function () {
   const script = window.GUIDE_LINES;
   if (!script) return;
@@ -14,11 +14,11 @@
 
   const el = document.createElement('aside');
   el.id = 'guide';
-  el.setAttribute('aria-label', 'Ravan, the portfolio guide');
+  el.setAttribute('aria-label', 'Iniyal, the portfolio guide');
   el.innerHTML = `
     <div class="guide-bubble" id="guideBubble">
       <div class="guide-top">
-        <span class="guide-name">Ravan</span>
+        <span class="guide-name">Iniyal</span>
         <button type="button" data-do="voice">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="waves" d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
           <span></span>
@@ -31,8 +31,8 @@
         <button type="button" data-do="close">Close</button>
       </div>
     </div>
-    <button type="button" class="guide-orb" aria-expanded="false" aria-controls="guideBubble" aria-label="Ask Ravan">
-      <span class="guide-heads" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<i style="--i:${i - 4}"></i>`).join('')}</span>
+    <button type="button" class="guide-orb" aria-expanded="false" aria-controls="guideBubble" aria-label="Ask Iniyal">
+      <span class="guide-petals" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"></i>`).join('')}</span>
       <span class="guide-body"><span class="guide-face"><i class="eye"></i><i class="eye"></i><i class="mouth"></i></span></span>
     </button>`;
   document.body.appendChild(el);
@@ -52,7 +52,7 @@
   if (voiceOn) loadRecordings();
 
   /* ── Speaking ──────────────────────────────────────────────────── */
-  let turn = 0;            // raised whenever he starts or stops, so stale work can tell
+  let turn = 0;            // raised whenever she starts or stops, so stale work can tell
   let timers = [], frame = 0, now = null;
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 
@@ -206,7 +206,7 @@
     if (target) { target.guideLine = line; io.observe(target); }
   });
 
-  /* ── He wakes once the hero mark starts to fade, and sleeps at the top */
+  /* ── She wakes once the hero mark starts to fade, and sleeps at the top */
   let last = scrollY, stretch = 0;
   function onScroll() {
     const awake = scrollY > innerHeight * .45;
