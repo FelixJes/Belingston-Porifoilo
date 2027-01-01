@@ -28,6 +28,17 @@ const parse = (code, name) => { try { new vm.Script(code, { filename: name }); }
 [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].forEach((m, i) => parse(m[1], `inline script ${i + 1}`));
 for (const f of readdirSync(join(root, 'js'))) parse(readFileSync(join(root, 'js', f), 'utf8'), f);
 
+// Every line Ravan says has an up-to-date recording
+const sandbox = { window: {} };
+vm.runInNewContext(readFileSync(join(root, 'js/guide-lines.js'), 'utf8'), sandbox);
+const { sections, hello, again, questions } = sandbox.window.GUIDE_LINES;
+const voice = JSON.parse(readFileSync(join(root, 'audio/voice.json'), 'utf8'));
+for (const { id, text } of [...Object.values(sections), hello, again, ...questions]) {
+  if (!existsSync(join(root, 'audio', `${id}.mp3`)) || voice[id]?.text !== text) {
+    problems.push(`Recording for "${id}" is missing or out of date: run scripts/make-voice.py`);
+  } else if (voice[id].words.length !== text.split(' ').length) problems.push(`Word timing for "${id}" is wrong`);
+}
+
 for (const f of ['firebase.json', '.firebaserc']) {
   try { JSON.parse(readFileSync(f, 'utf8')); } catch (e) { problems.push(`${f}: ${e.message}`); }
 }

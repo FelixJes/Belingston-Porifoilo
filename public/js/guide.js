@@ -1,91 +1,136 @@
-/* The guide: an orb that explains each section once, and answers questions
-   when tapped. Everything it says lives in LINES and QUESTIONS below. */
+/* Ravan, the guide: an orb that explains each section once and answers
+   questions when tapped. His words are in guide-lines.js. */
 (function () {
-  const LINES = {
-    '#intro': "Hi, I'm the guide! Keep scrolling and I'll explain everything. Short version: Belingiston builds apps end to end, from the Flutter screens to the servers behind them.",
-    '#about': '6+ years of development, 4+ of them in Flutter. Now leading Flutter development at Sumanas Technology.',
-    '#skills': 'Twelve cards, one theme: Flutter up front, Node.js and PHP behind it, and real-time everything in between.',
-    '#projects': 'In a hurry? Start with these two. Stutzee was moved from GetX to BLoC, and Medizura runs video consultations over WebRTC.',
-    '.achievement-card': 'My favourite. iOS allows only 64 pending notifications per app, so this system schedules a few at a time and refills itself.',
-    '#experience': 'Web developer in 2020, team lead by 2024, senior Flutter developer today.',
-    '#leadership': 'Code is half the job. The other half is here: reviews, standards and mentoring.',
-    '#education': 'First a diploma in mechanical engineering, then a B.E. And then software won.',
-    '#contact': "That's everything! Your turn: write a message, and Belingiston will take it from here."
-  };
-  const QUESTIONS = [
-    { q: 'Who is Belingiston?', a: 'A Senior Full Stack Developer from Thoothukudi, India, with 6+ years of experience and 11+ production apps shipped.', link: ['Read more', '#about'] },
-    { q: 'What should I look at first?', a: 'The medication reminder in Medizura. It works around a hard iOS limit of 64 pending notifications, and it is live in production.', link: ['See the projects', '#projects'] },
-    { q: "What's the tech stack?", a: 'Flutter and Dart for mobile, React and Next.js for web, Node.js and PHP for the backend, with Firebase, GCP, AWS and Docker underneath.', link: ['See all skills', '#skills'] },
-    { q: 'Available for work?', a: 'Yes! Open to full-time roles, contract work and freelance Flutter projects.', link: ['Get in touch', '#contact'] }
-  ];
+  const script = window.GUIDE_LINES;
+  if (!script) return;
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {
     get: k => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
   };
-  const canSpeak = 'speechSynthesis' in window;
-  let voice = false;
+  let voiceOn = store.get('guide-voice') === '1';
   let quiet = store.get('guide-quiet') === '1';
-  let timers = [];
 
   const el = document.createElement('aside');
   el.id = 'guide';
-  el.setAttribute('aria-label', 'Portfolio guide');
+  el.setAttribute('aria-label', 'Ravan, the portfolio guide');
   el.innerHTML = `
     <div class="guide-bubble" id="guideBubble">
+      <div class="guide-top">
+        <span class="guide-name">Ravan</span>
+        <button type="button" data-do="voice">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="waves" d="M15.5 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>
+          <span></span>
+        </button>
+      </div>
       <p class="guide-text"></p>
       <div class="guide-actions"></div>
       <div class="guide-tools">
-        ${canSpeak ? '<button type="button" data-do="voice" aria-pressed="false">Voice off</button>' : ''}
         <button type="button" data-do="quiet" aria-pressed="false"></button>
         <button type="button" data-do="close">Close</button>
       </div>
     </div>
-    <button type="button" class="guide-orb" aria-expanded="false" aria-controls="guideBubble" aria-label="Ask the guide">
-      <span class="guide-body"><span class="guide-eyes"><i></i><i></i></span></span>
+    <button type="button" class="guide-orb" aria-expanded="false" aria-controls="guideBubble" aria-label="Ask Ravan">
+      <span class="guide-heads" aria-hidden="true">${Array.from({ length: 9 }, (_, i) => `<i style="--i:${i - 4}"></i>`).join('')}</span>
+      <span class="guide-body"><span class="guide-face"><i class="eye"></i><i class="eye"></i><i class="mouth"></i></span></span>
     </button>`;
   document.body.appendChild(el);
 
   const $ = s => el.querySelector(s);
   const text = $('.guide-text'), actions = $('.guide-actions'), orb = $('.guide-orb');
 
+  /* ── Voice: recordings, with the time each word starts ─────────── */
+  const audio = new Audio();
+  audio.preload = 'auto';
+  let recordings;
+  function loadRecordings() {
+    recordings = recordings || fetch('audio/voice.json').then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .catch(() => { recordings = null; return {}; });
+    return recordings;
+  }
+  if (voiceOn) loadRecordings();
+
+  /* ── Speaking ──────────────────────────────────────────────────── */
+  let turn = 0;            // raised whenever he starts or stops, so stale work can tell
+  let timers = [], frame = 0, now = null;
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
   function hush() {
+    turn++;
     timers.forEach(clearTimeout);
     timers = [];
-    if (canSpeak) speechSynthesis.cancel();
+    cancelAnimationFrame(frame);
+    audio.pause();
     el.classList.remove('is-talking');
+    el.style.setProperty('--mouth', 0);
   }
 
-  function say(line, then) {
+  async function say(line, then) {
     hush();
-    const words = line.split(' ').map(w => {
+    const mine = turn;
+    now = { line, then };
+    const words = line.text.split(' ').map(w => {
       const s = document.createElement('span');
       s.textContent = w;
       return s;
     });
     text.replaceChildren(...words.flatMap(w => [w, ' ']));
-    if (voice) speechSynthesis.speak(new SpeechSynthesisUtterance(line));
-    if (calm) { words.forEach(w => w.classList.add('on')); if (then) then(); return; }
+    if (calm) words.forEach(w => w.classList.add('on'));
 
+    const finish = () => {
+      if (mine !== turn) return;
+      words.forEach(w => w.classList.add('on'));
+      hush();
+      if (then) then();
+    };
+
+    if (voiceOn) {
+      const clip = (await loadRecordings())[line.id];
+      if (mine !== turn) return;
+      if (clip && clip.text === line.text) {
+        try {
+          audio.src = `audio/${line.id}.mp3?v=${clip.v}`;
+          await audio.play();
+          if (mine !== turn) return;
+          el.classList.toggle('is-talking', !calm);
+          const follow = () => {
+            if (mine !== turn) return;
+            const t = audio.currentTime;
+            words.forEach((w, i) => { if (t >= clip.words[i] - .04) w.classList.add('on'); });
+            if (!calm) el.style.setProperty('--mouth', (clip.level[Math.floor(t * 20)] || 0) / 9);
+            if (audio.ended) finish(); else frame = requestAnimationFrame(follow);
+          };
+          follow();
+          return;
+        } catch {
+          // Browsers block sound until the page is clicked; carry on in text
+          if (mine !== turn) return;
+        }
+      }
+    }
+
+    if (calm) return finish();
     el.classList.add('is-talking');
     let at = 260;
-    words.forEach(w => {
-      timers.push(setTimeout(() => w.classList.add('on'), at));
-      at += (voice ? 250 : 95) + (/[.!?:,]$/.test(w.textContent) ? 200 : 0);
+    words.forEach((w, i) => {
+      later(() => { w.classList.add('on'); el.style.setProperty('--mouth', i % 2 ? .25 : .7); }, at);
+      at += 105 + (/[.!?:,]$/.test(w.textContent) ? 210 : 0);
     });
-    timers.push(setTimeout(() => { el.classList.remove('is-talking'); if (then) then(); }, at));
+    later(finish, at);
   }
 
+  /* ── Bubble ────────────────────────────────────────────────────── */
   function open(asked) {
     el.classList.add('is-open');
     el.classList.toggle('is-asked', asked);
     orb.setAttribute('aria-expanded', 'true');
-    // Only announce what the visitor asked for, not the scroll commentary
-    text.setAttribute('aria-live', asked ? 'polite' : 'off');
+    // Only announce what the visitor asked for, and not over the recording
+    text.setAttribute('aria-live', asked && !voiceOn ? 'polite' : 'off');
   }
   function close() {
     hush();
+    now = null;
     el.classList.remove('is-open', 'is-asked');
     orb.setAttribute('aria-expanded', 'false');
   }
@@ -99,7 +144,7 @@
   }
   function menu(line) {
     open(true);
-    actions.replaceChildren(...QUESTIONS.map(item => button(item.q, () => answer(item))));
+    actions.replaceChildren(...script.questions.map(item => button(item.q, () => answer(item))));
     say(line);
   }
   function answer(item) {
@@ -107,34 +152,39 @@
     link.href = item.link[1];
     link.textContent = item.link[0];
     link.addEventListener('click', close);
-    const back = button('Ask something else', () => { menu('What else would you like to know?'); actions.firstChild.focus(); });
+    const back = button('Ask something else', () => { menu(script.again); actions.firstChild.focus(); });
     actions.replaceChildren(link, back);
     link.focus({ preventScroll: true });
-    say(item.a);
+    say(item);
   }
 
-  function showQuiet() {
-    const b = $('[data-do="quiet"]');
-    b.textContent = quiet ? 'Tips off' : 'Tips on';
-    b.setAttribute('aria-pressed', String(!quiet));
+  function showState() {
+    const v = $('[data-do="voice"]'), q = $('[data-do="quiet"]');
+    v.lastElementChild.textContent = voiceOn ? 'Mute' : 'Hear me';
+    v.classList.toggle('is-on', voiceOn);
+    q.textContent = quiet ? 'Explain sections: off' : 'Explain sections: on';
+    q.setAttribute('aria-pressed', String(!quiet));
   }
-  showQuiet();
+  showState();
 
-  orb.addEventListener('click', () => el.classList.contains('is-asked') ? close() : menu('Ask me anything about Belingiston.'));
-  $('.guide-tools').addEventListener('click', e => {
-    const what = e.target.dataset.do;
-    if (what === 'close') { close(); orb.focus(); }
-    if (what === 'quiet') { quiet = !quiet; store.set('guide-quiet', quiet ? '1' : '0'); showQuiet(); }
-    if (what === 'voice') {
-      voice = !voice;
-      e.target.textContent = voice ? 'Voice on' : 'Voice off';
-      e.target.setAttribute('aria-pressed', String(voice));
-      voice ? say(text.textContent.trim()) : speechSynthesis.cancel();
+  orb.addEventListener('click', () => el.classList.contains('is-asked') ? close() : menu(script.hello));
+  el.addEventListener('click', e => {
+    const control = e.target.closest('[data-do]');
+    if (!control) return;
+    if (control.dataset.do === 'close') { close(); orb.focus(); }
+    if (control.dataset.do === 'quiet') { quiet = !quiet; store.set('guide-quiet', quiet ? '1' : '0'); showState(); }
+    if (control.dataset.do === 'voice') {
+      voiceOn = !voiceOn;
+      store.set('guide-voice', voiceOn ? '1' : '0');
+      showState();
+      // Start the current line again, aloud or in silence
+      if (now) say(now.line, now.then);
     }
   });
   el.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); orb.focus(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && el.classList.contains('is-open')) close(); });
 
-  /* Explain each section once, when the visitor settles on it */
+  /* ── Explain each section once, when the visitor settles on it ─── */
   let settle, current;
   const io = new IntersectionObserver(entries => entries.forEach(({ target, isIntersecting }) => {
     // Sections that are only scrolled past never get to speak
@@ -148,15 +198,15 @@
       target.guideLine = null;
       actions.replaceChildren();
       open(false);
-      say(line, () => timers.push(setTimeout(close, 3800)));
+      say(line, () => later(close, 3800));
     }, 500);
   }), { rootMargin: '-45% 0px -45% 0px' });
-  Object.entries(LINES).forEach(([selector, line]) => {
+  Object.entries(script.sections).forEach(([selector, line]) => {
     const target = document.querySelector(selector);
     if (target) { target.guideLine = line; io.observe(target); }
   });
 
-  /* It wakes up once the hero mark starts to fade, and sleeps back at the top */
+  /* ── He wakes once the hero mark starts to fade, and sleeps at the top */
   let last = scrollY, stretch = 0;
   function onScroll() {
     const awake = scrollY > innerHeight * .45;
@@ -179,7 +229,7 @@
     const r = orb.getBoundingClientRect();
     const dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
     const d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 200);
-    el.style.setProperty('--look-x', (dx / d * 8 * k).toFixed(1) + 'px');
-    el.style.setProperty('--look-y', (dy / d * 7 * k).toFixed(1) + 'px');
+    el.style.setProperty('--look-x', (dx / d * 7 * k).toFixed(1) + 'px');
+    el.style.setProperty('--look-y', (dy / d * 6 * k).toFixed(1) + 'px');
   }, { passive: true });
 })();

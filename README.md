@@ -7,7 +7,9 @@ Static portfolio site, hosted on Firebase (`felixportfolio-438d8`). There is no 
 | `public/index.html` | Content and base styles |
 | `public/js/motion.js`, `public/css/motion.css` | Smooth scroll, loader, scroll animation |
 | `public/js/scene.js` | Glowing background scene |
-| `public/js/guide.js`, `public/css/guide.css` | The guide bubble. Edit `LINES` and `QUESTIONS` to change what it says |
+| `public/js/guide.js`, `public/css/guide.css` | Ravan, the guide bubble |
+| `public/js/guide-lines.js` | Everything Ravan says |
+| `public/audio/` | His recorded voice. After editing a line, re-record it with `scripts/make-voice.py` |
 | `public/vendor/` | Lenis 1.3.32 and GSAP 3.15.1. Files are cached for a year, so rename them when updating |
 
 Run it locally with `firebase serve --only hosting`, and check it with `node scripts/check-site.mjs`.
