@@ -30,7 +30,8 @@
     if (!target) return;
     e.preventDefault();
     lenis.start();
-    lenis.scrollTo(target, { duration: 1.5, easing: t => 1 - Math.pow(1 - t, 4) });
+    // Sections bring their own space; a card has to clear the header
+    lenis.scrollTo(target, { offset: target.matches('section') ? 0 : -170, duration: 1.5, easing: t => 1 - Math.pow(1 - t, 4) });
     if (location.hash !== link.hash) history.pushState(null, '', link.hash);
     target.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: true });
@@ -101,12 +102,15 @@
 
   /* ── Blocks ────────────────────────────────────────────────────── */
   const blocks = $$('.reveal');
-  gsap.set(blocks, { y: 56 });
+  gsap.set(blocks, { y: 64, scale: .95 });
   ScrollTrigger.batch(blocks, {
     start: 'top 90%', once: true,
-    onEnter: els => els.forEach((el, i) => {
+    onEnter: els => els.forEach((el, n) => {
+      // After a long jump, only the blocks on screen take turns
+      const passed = els.filter(e => e.getBoundingClientRect().bottom < 0).length;
+      const i = Math.max(0, Math.min(5, n - passed));
       gsap.to(el, {
-        y: 0, opacity: 1, duration: 1.1, delay: i * .08, ease: EASE,
+        y: 0, scale: 1, opacity: 1, duration: 1.1, delay: i * .08, ease: EASE,
         // Hand transforms back to the CSS hover transitions
         onComplete: () => { el.classList.add('is-in'); gsap.set(el, { clearProps: 'transform,opacity' }); }
       });
@@ -131,6 +135,33 @@
       v: end, duration: 1.4, ease: 'power2.out',
       onUpdate: () => { el.textContent = Math.round(n.v) + suffix; },
       scrollTrigger: { trigger: el, start: 'top 90%', once: true }
+    });
+  });
+
+  /* ── Each section has its own light ────────────────────────────── */
+  const LIGHT = { hero: '#7c6fff', intro: '#7c6fff', highlights: '#b06fff', about: '#6f86ff', skills: '#4f9dff', demo: '#8d5cff', projects: '#c45fd0', experience: '#6f7bff', process: '#a566ff', leadership: '#4fa6e8', education: '#d06fa8', contact: '#8f6fff' };
+  Object.entries(LIGHT).forEach(([id, color]) => {
+    const [r, g, b] = gsap.utils.splitColor(color);
+    const glow = () => gsap.to(scene.state, { r, g, b, duration: 1.4, ease: 'power2.out', overwrite: 'auto' });
+    ScrollTrigger.create({ trigger: '#' + id, start: 'top 55%', end: 'bottom 55%', onEnter: glow, onEnterBack: glow });
+  });
+
+  /* ── The demo rises and levels out like a device on a table ────── */
+  gsap.fromTo('.demo-stage', { scale: .84, rotateX: 22, y: 90, transformPerspective: 1400, transformOrigin: '50% 100%' }, {
+    scale: 1, rotateX: 0, y: 0, ease: 'none',
+    scrollTrigger: { trigger: '.demo-stage', start: 'top 100%', end: 'top 42%', scrub: true }
+  });
+  gsap.from('.tile-stars svg, .tile-dots i', {
+    scale: 0, rotate: -40, opacity: 0, duration: .8, stagger: .06, ease: 'back.out(2.4)',
+    scrollTrigger: { trigger: '.tiles', start: 'top 72%', once: true }
+  });
+
+  /* ── Process cards settle back as the next one covers them ─────── */
+  $$('.step-card').forEach((card, i, all) => {
+    if (i === all.length - 1) return;
+    gsap.to(card, {
+      scale: .93 + i * .015, ease: 'none',
+      scrollTrigger: { trigger: all[i + 1], start: 'top 85%', end: 'top 20%', scrub: true }
     });
   });
 

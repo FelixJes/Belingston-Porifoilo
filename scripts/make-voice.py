@@ -41,7 +41,8 @@ kokoro = Kokoro(str(args.model / "kokoro-v1.0.onnx"), str(args.model / "voices-v
 style = sum(kokoro.get_voice_style(v) for v in args.voice.split("+")) / len(args.voice.split("+"))
 
 dump = ("globalThis.window={};require('./public/js/guide-lines.js');const g=window.GUIDE_LINES;"
-        "console.log(JSON.stringify([...Object.values(g.sections),g.hello,g.again,...g.questions]))")
+        "const all=o=>o&&typeof o==='object'?(o.id&&o.text?[o]:Object.values(o).flatMap(all)):[];"
+        "console.log(JSON.stringify(all(g)))")
 lines = json.loads(subprocess.run(["node", "-e", dump], capture_output=True, check=True, encoding="utf-8").stdout)
 
 

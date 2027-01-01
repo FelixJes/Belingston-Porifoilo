@@ -1,8 +1,8 @@
-/* Iniyal, the guide: an orb that explains each section once and answers
-   questions when tapped. Her words are in guide-lines.js. */
+/* Iniyal, the guide: explains each section once, answers questions, and leads
+   the tour. Her words are in guide-lines.js, her movement in guide-body.js. */
 (function () {
   const script = window.GUIDE_LINES;
-  if (!script) return;
+  if (!script || !window.GuideBody) return;
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const store = {
@@ -26,6 +26,11 @@
       </div>
       <p class="guide-text"></p>
       <div class="guide-actions"></div>
+      <div class="guide-tour">
+        <span class="guide-count"></span>
+        <button type="button" data-do="next">Next</button>
+        <button type="button" data-do="stop">Stop tour</button>
+      </div>
       <div class="guide-tools">
         <button type="button" data-do="quiet" aria-pressed="false"></button>
         <button type="button" data-do="close">Close</button>
@@ -38,7 +43,9 @@
   document.body.appendChild(el);
 
   const $ = s => el.querySelector(s);
-  const text = $('.guide-text'), actions = $('.guide-actions'), orb = $('.guide-orb');
+  const text = $('.guide-text'), actions = $('.guide-actions'), count = $('.guide-count');
+  const orb = $('.guide-orb'), bubble = $('.guide-bubble');
+  const body = window.GuideBody(orb, bubble, calm);
 
   /* ── Voice: recordings, with the time each word starts ─────────── */
   const audio = new Audio();
@@ -53,8 +60,15 @@
 
   /* ── Speaking ──────────────────────────────────────────────────── */
   let turn = 0;            // raised whenever she starts or stops, so stale work can tell
-  let timers = [], frame = 0, now = null;
+  let timers = [], frame = 0, now = null, pointed = null, touring = false, stop = -1;
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+  /* Glow on whatever she is talking about */
+  function point(target) {
+    if (pointed) pointed.classList.remove('guide-look');
+    pointed = target;
+    if (pointed) pointed.classList.add('guide-look');
+  }
 
   function hush() {
     turn++;
@@ -64,6 +78,7 @@
     audio.pause();
     el.classList.remove('is-talking');
     el.style.setProperty('--mouth', 0);
+    point(null);
   }
 
   async function say(line, then) {
@@ -76,6 +91,24 @@
       return s;
     });
     text.replaceChildren(...words.flatMap(w => [w, ' ']));
+    body.refresh();
+
+    // Jump to the thing she is describing when she reaches its phrase
+    const steps = (line.steps || []).map(([phrase, selector, event]) =>
+      ({ at: line.text.slice(0, line.text.indexOf(phrase)).split(' ').length - 1, selector, event }));
+    const light = i => {
+      if (words[i].classList.contains('on')) return;
+      words[i].classList.add('on');
+      const step = calm ? null : steps.find(s => s.at === i);
+      const target = step && document.querySelector(step.selector);
+      if (!target) return;
+      const away = touring && !body.visible(target);
+      if (away) bring(target);
+      // A long scroll may still be running, so look again for a moment
+      const land = tries => { if (body.sitOn(target)) point(target); else if (tries) later(() => land(tries - 1), 200); };
+      if (away) later(() => land(5), 800); else land(0);
+      if (step.event && touring) later(() => dispatchEvent(new CustomEvent(step.event)), away ? 1400 : 600);
+    };
     if (calm) words.forEach(w => w.classList.add('on'));
 
     const finish = () => {
@@ -87,12 +120,12 @@
 
     // Silent version, also used to finish a line whose sound got stuck
     const read = from => {
-      if (calm) return finish();
+      if (calm) { later(finish, then && touring ? 900 + words.length * 260 : 0); return; }
       el.classList.add('is-talking');
       let at = from ? 0 : 260;
       words.slice(from).forEach((w, i) => {
-        later(() => { w.classList.add('on'); el.style.setProperty('--mouth', i % 2 ? .25 : .7); }, at);
-        at += 105 + (/[.!?:,]$/.test(w.textContent) ? 210 : 0);
+        later(() => { light(from + i); el.style.setProperty('--mouth', i % 2 ? .25 : .7); }, at);
+        at += 125 + (/[.!?:,]$/.test(w.textContent) ? 260 : 0);
       });
       later(finish, at);
     };
@@ -115,7 +148,7 @@
               audio.pause();
               return read(words.filter(w => w.classList.contains('on')).length);
             }
-            words.forEach((w, i) => { if (t >= clip.words[i] - .04) w.classList.add('on'); });
+            words.forEach((w, i) => { if (t >= clip.words[i] - .04) light(i); });
             if (!calm) el.style.setProperty('--mouth', (clip.level[Math.floor(t * 20)] || 0) / 9);
             if (audio.ended) finish(); else frame = requestAnimationFrame(follow);
           };
@@ -127,7 +160,6 @@
         }
       }
     }
-
     read(0);
   }
 
@@ -135,6 +167,7 @@
   function open(asked) {
     el.classList.add('is-open');
     el.classList.toggle('is-asked', asked);
+    bubble.classList.add('is-shown');
     orb.setAttribute('aria-expanded', 'true');
     // Only announce what the visitor asked for, and not over the recording
     text.setAttribute('aria-live', asked && !voiceOn ? 'polite' : 'off');
@@ -142,20 +175,28 @@
   function close() {
     hush();
     now = null;
+    endTour();
     el.classList.remove('is-open', 'is-asked');
+    bubble.classList.remove('is-shown');
     orb.setAttribute('aria-expanded', 'false');
+    body.goHome();
   }
 
-  function button(label, onClick) {
+  function button(label, onClick, className = '') {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;
+    b.className = className;
     b.addEventListener('click', onClick);
     return b;
   }
   function menu(line) {
+    endTour();
+    body.goHome();
+    actions.replaceChildren(
+      button('Show me around', startTour, 'is-main'),
+      ...script.questions.map(item => button(item.q, () => answer(item))));
     open(true);
-    actions.replaceChildren(...script.questions.map(item => button(item.q, () => answer(item))));
     say(line);
   }
   function answer(item) {
@@ -168,6 +209,13 @@
     link.focus({ preventScroll: true });
     say(item);
   }
+  /* A short reaction that closes itself */
+  function react(line) {
+    endTour();
+    actions.replaceChildren();
+    open(false);
+    say(line, () => later(close, 1400));
+  }
 
   function showState() {
     const v = $('[data-do="voice"]'), q = $('[data-do="quiet"]');
@@ -178,13 +226,65 @@
   }
   showState();
 
-  orb.addEventListener('click', () => el.classList.contains('is-asked') ? close() : menu(script.hello));
+  /* ── The tour ──────────────────────────────────────────────────── */
+  const stops = Object.entries(script.sections).filter(([selector]) => document.querySelector(selector));
+  const mark = section => { section.guideLine = null; };
+
+  function bring(target) {
+    const offset = -Math.max(140, innerWidth <= 600 ? 0 : (innerHeight - target.offsetHeight) / 2);
+    if (window.lenis) window.lenis.scrollTo(target, { duration: 1.1, offset, force: true });
+    else target.scrollIntoView({ block: 'center' });
+  }
+  function startTour() {
+    touring = true;
+    stop = -1;
+    clearTimeout(settle);
+    el.classList.add('is-awake', 'is-touring');
+    body.wake();
+    // Starting the tour is a click, so sound is allowed. An earlier mute stands.
+    if (store.get('guide-voice') !== '0') voiceOn = true;
+    showState();
+    actions.replaceChildren();
+    count.textContent = 'Guided tour';
+    open(false);
+    say(script.tour, nextStop);
+  }
+  function nextStop() {
+    if (!touring) return;
+    hush();
+    if (++stop >= stops.length) { close(); return; }
+    const [selector, line] = stops[stop];
+    const section = document.querySelector(selector);
+    mark(section);
+    const top = section.querySelector('.section-header') || section;
+    if (window.lenis) {
+      window.lenis.start();
+      window.lenis.scrollTo(top, { duration: 1.5, offset: section === top ? -140 : -120, force: true });
+    } else top.scrollIntoView();
+    later(() => {
+      count.textContent = `${stop + 1} of ${stops.length}`;
+      say(line, () => later(nextStop, 1100));
+    }, calm ? 0 : 1300);
+  }
+  function endTour() {
+    touring = false;
+    el.classList.remove('is-touring');
+  }
+  // Scrolling by hand takes the lead back
+  ['wheel', 'touchmove'].forEach(type => addEventListener(type, e => {
+    if (touring && !el.contains(e.target)) close();
+  }, { passive: true }));
+  document.addEventListener('click', e => { if (e.target.closest('[data-tour]')) startTour(); });
+
+  /* ── Controls ──────────────────────────────────────────────────── */
   el.addEventListener('click', e => {
     const control = e.target.closest('[data-do]');
     if (!control) return;
-    if (control.dataset.do === 'close') { close(); orb.focus(); }
-    if (control.dataset.do === 'quiet') { quiet = !quiet; store.set('guide-quiet', quiet ? '1' : '0'); showState(); }
-    if (control.dataset.do === 'voice') {
+    const what = control.dataset.do;
+    if (what === 'close' || what === 'stop') { close(); orb.focus({ preventScroll: true }); }
+    if (what === 'next') nextStop();
+    if (what === 'quiet') { quiet = !quiet; store.set('guide-quiet', quiet ? '1' : '0'); showState(); }
+    if (what === 'voice') {
       voiceOn = !voiceOn;
       store.set('guide-voice', voiceOn ? '1' : '0');
       showState();
@@ -192,8 +292,35 @@
       if (now) say(now.line, now.then);
     }
   });
-  el.addEventListener('keydown', e => { if (e.key === 'Escape') { close(); orb.focus(); } });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && el.classList.contains('is-open')) { close(); orb.focus({ preventScroll: true }); }
+  });
   document.addEventListener('visibilitychange', () => { if (document.hidden && el.classList.contains('is-open')) close(); });
+
+  /* ── Playing with her ──────────────────────────────────────────── */
+  let pokes = [];
+  orb.addEventListener('click', () => {
+    const t = performance.now();
+    pokes = pokes.filter(p => t - p < 1300).concat(t);
+    body.petals(3);
+    if (pokes.length >= 3) { pokes = []; body.hop(); react(script.tickle); return; }
+    el.classList.contains('is-asked') ? close() : menu(script.hello);
+  });
+  body.onThrown = () => react(script.toss);
+
+  // Left alone for a while, she hops, then dozes off
+  let idle;
+  function wait() {
+    clearTimeout(idle);
+    el.classList.remove('is-sleepy');
+    idle = setTimeout(() => {
+      if (el.classList.contains('is-open')) return;
+      body.hop();
+      idle = setTimeout(() => el.classList.add('is-sleepy'), 15000);
+    }, 14000);
+  }
+  ['pointermove', 'scroll', 'keydown', 'pointerdown'].forEach(type => addEventListener(type, wait, { passive: true }));
+  wait();
 
   /* ── Explain each section once, when the visitor settles on it ─── */
   let settle, current;
@@ -204,33 +331,27 @@
     current = target;
     if (!target.guideLine) return;
     settle = setTimeout(() => {
-      if (quiet || calm || el.classList.contains('is-asked')) return;
+      if (quiet || calm || touring || !target.guideLine || el.classList.contains('is-asked')) return;
       const line = target.guideLine;
-      target.guideLine = null;
+      mark(target);
       actions.replaceChildren();
       open(false);
-      say(line, () => later(close, 3800));
+      say(line, () => later(close, 3200));
     }, 500);
   }), { rootMargin: '-45% 0px -45% 0px' });
-  Object.entries(script.sections).forEach(([selector, line]) => {
+  stops.forEach(([selector, line]) => {
     const target = document.querySelector(selector);
-    if (target) { target.guideLine = line; io.observe(target); }
+    target.guideLine = line;
+    io.observe(target);
   });
 
   /* ── She wakes once the hero mark starts to fade, and sleeps at the top */
-  let last = scrollY, stretch = 0;
   function onScroll() {
-    const awake = scrollY > innerHeight * .45;
-    if (!awake && el.classList.contains('is-awake')) { clearTimeout(settle); close(); }
+    const awake = touring || scrollY > innerHeight * .45;
+    if (awake === el.classList.contains('is-awake')) return;
+    if (!awake) { clearTimeout(settle); close(); body.sleep(); }
     el.classList.toggle('is-awake', awake);
-    if (!calm) {
-      stretch = stretch * .8 + Math.max(-60, Math.min(60, scrollY - last)) * .2;
-      last = scrollY;
-      el.style.setProperty('--pull', (-stretch * .5).toFixed(1) + 'px');
-      el.style.setProperty('--tall', (1 + Math.abs(stretch) * .005).toFixed(3));
-      clearTimeout(onScroll.rest);
-      onScroll.rest = setTimeout(() => { stretch = 0; el.style.setProperty('--pull', '0px'); el.style.setProperty('--tall', 1); }, 90);
-    }
+    if (awake) body.wake();
   }
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();

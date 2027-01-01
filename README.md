@@ -7,8 +7,11 @@ Static portfolio site, hosted on Firebase (`felixportfolio-438d8`). There is no 
 | `public/index.html` | Content and base styles |
 | `public/js/motion.js`, `public/css/motion.css` | Smooth scroll, loader, scroll animation |
 | `public/js/scene.js` | Glowing background scene |
-| `public/js/guide.js`, `public/css/guide.css` | Iniyal, the guide bubble |
-| `public/js/guide-lines.js` | Everything Iniyal says |
+| `public/css/glass.css` | Glass cards, header, and the Highlights, Demo and Process sections |
+| `public/js/interact.js` | SMAAKER demo, reminder queue, project filter, pointer effects |
+| `public/js/guide.js`, `public/css/guide.css` | Iniyal, the guide bubble, and the guided tour |
+| `public/js/guide-body.js` | How Iniyal jumps, sits on things and gets thrown |
+| `public/js/guide-lines.js` | Everything Iniyal says. `steps` lists what she jumps to, and on which phrase |
 | `public/audio/` | Her recorded voice. After editing a line, re-record it with `scripts/make-voice.py` |
 | `public/vendor/` | Lenis 1.3.32 and GSAP 3.15.1. Files are cached for a year, so rename them when updating |
 

@@ -9,7 +9,8 @@
     power: 0,   // 0 = flat white mark, 1 = fully lit
     intro: 0,   // 0 = small and centred (loader), 1 = hero position
     hero: 0,    // scroll progress through the hero
-    page: 0     // scroll progress through the whole page
+    page: 0,    // scroll progress through the whole page
+    r: 124, g: 111, b: 255   // colour of the light, set by each section
   };
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 };
   const COLS = 72, ROWS = 26;
@@ -64,11 +65,12 @@
     pointer.y += (pointer.ty - pointer.y) * .05;
 
     const { power, intro, hero, page } = state;
+    const tint = `${state.r | 0},${state.g | 0},${state.b | 0}`;
     const unit = Math.min(w, h * 1.1);
     const size = unit * mix(.3, 1.15, intro) * (1 + hero * .9);
-    const lx = w / 2 + pointer.x * 26 * intro;
-    const ly = h * mix(.5, .38, intro) - hero * h * .34 + (pointer.y * 16 + Math.sin(t * .7) * 7) * intro;
-    const light = power * mix(1, .3, hero);
+    const lx = w / 2 + pointer.x * 26 * intro + Math.sin(page * 15) * w * .3 * hero;
+    const ly = h * mix(.5, .38, intro) - hero * h * .1 + (pointer.y * 16 + Math.sin(t * .7) * 7) * intro;
+    const light = power * mix(1, .62, hero);
 
     ctx.clearRect(0, 0, w, h);
     ctx.globalCompositeOperation = 'lighter';
@@ -76,11 +78,21 @@
     // Ambient light
     const radius = Math.max(w, h) * .75;
     const halo = ctx.createRadialGradient(lx, ly, 0, lx, ly, radius);
-    halo.addColorStop(0, `rgba(124,111,255,${.34 * light})`);
-    halo.addColorStop(.35, `rgba(84,72,190,${.14 * light})`);
-    halo.addColorStop(1, 'rgba(20,16,60,0)');
+    halo.addColorStop(0, `rgba(${tint},${.34 * light})`);
+    halo.addColorStop(.35, `rgba(${tint},${.11 * light})`);
+    halo.addColorStop(1, `rgba(${tint},0)`);
     ctx.fillStyle = halo;
     ctx.fillRect(0, 0, w, h);
+
+    // A second, cooler light low on the far side gives the glass an edge to catch
+    if (hero > 0) {
+      const bx = w - lx, by = h * (.86 + Math.sin(page * 11) * .1);
+      const cool = ctx.createRadialGradient(bx, by, 0, bx, by, radius * .7);
+      cool.addColorStop(0, `rgba(61,190,214,${.15 * hero * power})`);
+      cool.addColorStop(1, 'rgba(61,190,214,0)');
+      ctx.fillStyle = cool;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Terrain: brighter the closer a dot is to the light
     const horizon = h * mix(.66, .5, hero);

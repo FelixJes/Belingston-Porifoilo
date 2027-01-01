@@ -31,9 +31,10 @@ for (const f of readdirSync(join(root, 'js'))) parse(readFileSync(join(root, 'js
 // Every line Iniyal says has an up-to-date recording
 const sandbox = { window: {} };
 vm.runInNewContext(readFileSync(join(root, 'js/guide-lines.js'), 'utf8'), sandbox);
-const { sections, hello, again, questions } = sandbox.window.GUIDE_LINES;
+const collect = o => o && typeof o === 'object' ? (o.id && o.text ? [o] : Object.values(o).flatMap(collect)) : [];
 const voice = JSON.parse(readFileSync(join(root, 'audio/voice.json'), 'utf8'));
-for (const { id, text } of [...Object.values(sections), hello, again, ...questions]) {
+for (const { id, text, steps = [] } of collect(sandbox.window.GUIDE_LINES)) {
+  for (const [phrase] of steps) if (!text.includes(phrase)) problems.push(`"${id}" never says "${phrase}"`);
   if (!existsSync(join(root, 'audio', `${id}.mp3`)) || voice[id]?.text !== text) {
     problems.push(`Recording for "${id}" is missing or out of date: run scripts/make-voice.py`);
   } else if (voice[id].words.length !== text.split(' ').length) problems.push(`Word timing for "${id}" is wrong`);

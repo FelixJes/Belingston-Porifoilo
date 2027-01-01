@@ -29,8 +29,6 @@ section:focus { outline: none; }
 
 /* ── Header ── */
 header { transition: transform .7s var(--ease-out), background .5s, border-color .5s; }
-header.is-solid { background: rgba(10,10,10,.72); border-color: var(--border); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-header.is-away { transform: translateY(-100%); }
 .motion:has(#loader) header { visibility: hidden; }
 
 /* ── Hero ── */
