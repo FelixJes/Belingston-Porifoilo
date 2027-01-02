@@ -48,7 +48,7 @@ header.is-away { transform: translateY(-120%); }
 }
 nav ul { align-items: center; gap: clamp(16px, 2.3vw, 30px); }
 .nav-toggle { padding: 8px 12px; }
-.nav-mobile { background: rgba(10,9,16,.72); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); gap: 20px; }
+.nav-mobile { background: rgba(10,9,16,.94); -webkit-backdrop-filter: blur(28px) saturate(1.6); backdrop-filter: blur(28px) saturate(1.6); gap: 20px; }
 
 /* ── Segmented switch ── */
 .seg {
@@ -169,8 +169,8 @@ nav ul { align-items: center; gap: clamp(16px, 2.3vw, 30px); }
 .copy:hover { background: rgba(255,255,255,.2); }
 
 @media (max-width: 1100px) { nav ul { gap: 14px; } nav a { font-size: .78rem; } }
-@media (max-width: 960px) {
-  .tiles { grid-template-columns: 1fr 1fr; }
+/* The three demo panels need about 1140px side by side */
+@media (max-width: 1140px) {
   #demo .page { text-align: center; }
   .demo-tabs { display: inline-flex; margin-bottom: 22px; }
   .demo-stage { display: block; padding: 28px 16px 32px; text-align: left; }
@@ -180,6 +180,9 @@ nav ul { align-items: center; gap: clamp(16px, 2.3vw, 30px); }
   .phone-screen { min-height: 372px; }
   .terminal, .window { height: 390px; }
   .demo-log { font-size: .84rem; }
+}
+@media (max-width: 960px) {
+  .tiles { grid-template-columns: 1fr 1fr; }
   .step-card { grid-template-columns: 110px 1fr; padding: 32px 28px; }
 }
 @media (max-width: 600px) {
@@ -206,4 +209,41 @@ nav ul { align-items: center; gap: clamp(16px, 2.3vw, 30px); }
 }
 @media (prefers-reduced-transparency: reduce) {
   .nav-inner, .seg, .nav-mobile { background: #1b1926; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ── Small screens, tablets and touch ── */
+#intro { overflow-x: clip; }
+.hero-photo-badge, .project-type, .achievement-badge, .meta-card-label { font-size: .72rem; }
+.contact-info > *, .contact-inner > * { min-width: 0; }
+.contact-item > div:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  .hero-photo-badge { left: 0; transform: none; width: max-content; max-width: calc(100vw - 62px); white-space: normal; }
+}
+@media (min-width: 601px) and (max-width: 960px) {
+  /* Three cards in two columns: the last one fills its row */
+  :is(.lead-grid, .edu-grid) { grid-template-columns: 1fr 1fr !important; }
+  :is(.lead-grid, .edu-grid) > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@media (max-width: 430px) {
+  .contact-item { gap: 11px; padding: 14px; }
+  .contact-value { font-size: .86rem; }
+  .copy { padding-left: 12px; padding-right: 12px; }
+}
+@media (max-width: 380px) { .seg button { padding-left: 12px; padding-right: 12px; } }
+/* A phone held sideways */
+@media (max-width: 960px) and (max-height: 500px) {
+  .hero-words { grid-template-columns: repeat(4, auto); justify-content: space-between; bottom: 118px; font-size: clamp(1.3rem, 3.6vw, 2rem); }
+  .hero-scroll { display: none; }
+  .hero-mid { padding-bottom: 20px; }
+  .nav-mobile { flex-flow: row wrap; align-content: center; gap: 18px 40px; padding: 50px 64px; }
+  .nav-mobile a { font-size: 1.5rem; }
+}
+@media (pointer: coarse), (max-width: 960px) {
+  /* iPhones zoom in on fields with text under 16px */
+  .form-input, .form-textarea { font-size: 16px; }
+  /* At least a fingertip tall, without moving anything */
+  :is(.contact-value, .meta-val, .project-card) a, nav a:not(.nav-cta), .nav-logo { position: relative; }
+  :is(.contact-value, .meta-val, .project-card) a::after, nav a:not(.nav-cta)::before, .nav-logo::after { content: ''; position: absolute; inset: -13px -6px; }
+  .meta-val a::after { inset: -9px -6px; }
+  .copy { padding-top: 13px; padding-bottom: 13px; }
 }

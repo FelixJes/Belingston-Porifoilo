@@ -41,7 +41,7 @@
     let number = 1041, queue = Promise.resolve();
     const wait = ms => new Promise(r => setTimeout(r, calm ? 0 : ms));
     const show = segmented($('.demo-tabs'), v => { demo.dataset.show = v; });
-    const narrow = () => matchMedia('(max-width: 960px)').matches;
+    const narrow = () => matchMedia('(max-width: 1140px)').matches;
 
     function write(line, kind) {
       const row = make('div', kind, line);
